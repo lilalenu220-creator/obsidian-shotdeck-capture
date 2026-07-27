@@ -1,0 +1,87 @@
+const IMAGE_CALLOUT = /^> \[!shotdeck-image\](?:\s.*)?$/;
+const IMAGE_SLOT = /^<!-- shotdeck-image-slot\b/;
+const SHOT_START = /^<!-- shotdeck-shot:start\b/;
+const SHOT_END = /^<!-- shotdeck-shot:end\b/;
+
+function normalizeAttachmentPath(filePath) {
+  return String(filePath || '')
+    .replace(/\\/g, '/')
+    .replace(/\]/g, '\\]')
+    .trim();
+}
+
+function imageSections(lines) {
+  const sections = [];
+
+  for (let header = 0; header < lines.length; header += 1) {
+    if (!IMAGE_CALLOUT.test(lines[header])) continue;
+
+    let start = header;
+    while (start > 0 && !SHOT_START.test(lines[start])) start -= 1;
+    if (!SHOT_START.test(lines[start])) start = header;
+
+    let slot = header + 1;
+    while (
+      slot < lines.length
+      && !IMAGE_SLOT.test(lines[slot])
+      && !SHOT_END.test(lines[slot])
+      && !SHOT_START.test(lines[slot])
+    ) slot += 1;
+
+    if (slot < lines.length && IMAGE_SLOT.test(lines[slot])) {
+      sections.push({ start, header, slot });
+    }
+  }
+
+  return sections;
+}
+
+function replaceSection(markdown, section, attachmentPaths) {
+  const newline = markdown.includes('\r\n') ? '\r\n' : '\n';
+  const lines = markdown.split(/\r?\n/);
+  const embeds = attachmentPaths
+    .map(normalizeAttachmentPath)
+    .filter(Boolean)
+    .map((filePath) => `> ![[${filePath}]]`);
+
+  if (embeds.length === 0) return markdown;
+
+  lines.splice(
+    section.header,
+    section.slot - section.header,
+    '> [!shotdeck-image] Deck 原图',
+    ...embeds,
+  );
+  return lines.join(newline);
+}
+
+function replaceShotImageAtLine(markdown, lineNumber, attachmentPaths) {
+  const lines = String(markdown || '').split(/\r?\n/);
+  const sections = imageSections(lines);
+  if (sections.length === 0) throw new Error('当前笔记中没有可用的 Deck 原图位置');
+
+  const targetLine = Number.isFinite(lineNumber) ? lineNumber : 0;
+  const containing = sections.find((section) => (
+    targetLine >= section.start && targetLine <= section.slot
+  ));
+  const section = containing || sections.reduce((nearest, candidate) => (
+    Math.abs(candidate.header - targetLine) < Math.abs(nearest.header - targetLine)
+      ? candidate
+      : nearest
+  ));
+
+  return replaceSection(String(markdown || ''), section, attachmentPaths);
+}
+
+function replaceShotImageAtIndex(markdown, index, attachmentPaths) {
+  const lines = String(markdown || '').split(/\r?\n/);
+  const sections = imageSections(lines);
+  const section = sections[index];
+  if (!section) throw new Error('无法定位你拖入图片的镜头');
+  return replaceSection(String(markdown || ''), section, attachmentPaths);
+}
+
+module.exports = {
+  replaceShotImageAtIndex,
+  replaceShotImageAtLine,
+};

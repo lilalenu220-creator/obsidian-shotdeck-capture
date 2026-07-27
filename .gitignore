@@ -1,0 +1,10 @@
+node_modules/
+data.json
+backups/
+install/
+output/
+vendor/
+.DS_Store
+Thumbs.db
+*.log
+

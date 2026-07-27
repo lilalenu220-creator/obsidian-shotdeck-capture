@@ -1,0 +1,28 @@
+{
+  "name": "obsidian-shotdeck-capture",
+  "version": "0.1.5",
+  "description": "Instantly formats ShotDeck captures and groups shots from the same film into one Obsidian note.",
+  "private": true,
+  "author": "Marbird",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lilalenu220-creator/obsidian-shotdeck-capture.git"
+  },
+  "homepage": "https://github.com/lilalenu220-creator/obsidian-shotdeck-capture#readme",
+  "bugs": {
+    "url": "https://github.com/lilalenu220-creator/obsidian-shotdeck-capture/issues"
+  },
+  "keywords": [
+    "obsidian",
+    "obsidian-plugin",
+    "shotdeck",
+    "film-reference",
+    "cinematography"
+  ],
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test tests/*.test.js",
+    "check": "node scripts/build.js && node --check main.js && node --test tests/*.test.js"
+  }
+}
