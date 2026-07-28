@@ -1,7 +1,8 @@
-const IMAGE_CALLOUT = /^> \[!shotdeck-image\](?:\s.*)?$/;
+const IMAGE_CALLOUT = /^> \[!shotdeck-image(?:\|([^\]]+))?\](?:\s.*)?$/;
 const IMAGE_SLOT = /^<!-- shotdeck-image-slot\b/;
 const SHOT_START = /^<!-- shotdeck-shot:start\b/;
 const SHOT_END = /^<!-- shotdeck-shot:end\b/;
+const ID_ATTRIBUTE = /\bid="([^"]+)"/;
 
 function normalizeAttachmentPath(filePath) {
   return String(filePath || '')
@@ -29,7 +30,15 @@ function imageSections(lines) {
     ) slot += 1;
 
     if (slot < lines.length && IMAGE_SLOT.test(lines[slot])) {
-      sections.push({ start, header, slot });
+      const metadataId = lines[header].match(IMAGE_CALLOUT)?.[1]?.trim();
+      const slotId = lines[slot].match(ID_ATTRIBUTE)?.[1]?.trim();
+      const startId = lines[start].match(ID_ATTRIBUTE)?.[1]?.trim();
+      sections.push({
+        start,
+        header,
+        slot,
+        id: metadataId || slotId || startId || '',
+      });
     }
   }
 
@@ -49,10 +58,22 @@ function replaceSection(markdown, section, attachmentPaths) {
   lines.splice(
     section.header,
     section.slot - section.header,
-    '> [!shotdeck-image] Deck 原图',
+    section.id
+      ? `> [!shotdeck-image|${section.id}] Deck 原图`
+      : '> [!shotdeck-image] Deck 原图',
     ...embeds,
   );
   return lines.join(newline);
+}
+
+function replaceShotImageById(markdown, shotId, attachmentPaths) {
+  const id = String(shotId || '').trim();
+  if (!id) throw new Error('当前镜头缺少稳定的 ShotDeck ID');
+
+  const lines = String(markdown || '').split(/\r?\n/);
+  const section = imageSections(lines).find((candidate) => candidate.id === id);
+  if (!section) throw new Error(`无法定位 ShotDeck 镜头：${id}`);
+  return replaceSection(String(markdown || ''), section, attachmentPaths);
 }
 
 function replaceShotImageAtLine(markdown, lineNumber, attachmentPaths) {
@@ -82,6 +103,7 @@ function replaceShotImageAtIndex(markdown, index, attachmentPaths) {
 }
 
 module.exports = {
+  replaceShotImageById,
   replaceShotImageAtIndex,
   replaceShotImageAtLine,
 };

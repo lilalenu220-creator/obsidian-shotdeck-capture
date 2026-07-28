@@ -103,7 +103,8 @@ test('wires automatic layout migration into plugin startup', () => {
   );
   assert.match(pluginSource, /normalizeDocumentLayout/);
   assert.match(pluginSource, /normalizeLibraryDocuments/);
-  assert.match(pluginSource, /await this\.normalizeLibraryDocuments\(\)/);
+  assert.match(pluginSource, /runStartupTask\('normalize library'/);
+  assert.match(pluginSource, /this\.normalizeLibraryDocuments\(\)/);
 });
 
 test('rechecks existing notes after the Obsidian workspace is ready', () => {

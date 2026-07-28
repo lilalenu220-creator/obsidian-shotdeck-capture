@@ -47,7 +47,7 @@ test('renders each shot in image, tags, core, full-parameters order', () => {
   const shot = parseShotDeckHtml(fixture('back-to-black-1.html'));
   const block = renderShotBlock(shot);
 
-  const image = block.indexOf('[!shotdeck-image]');
+  const image = block.indexOf('[!shotdeck-image');
   const tags = block.indexOf('[!shotdeck-tags]');
   const core = block.indexOf('[!shotdeck-core]');
   const full = block.indexOf('[!shotdeck-full]-');
@@ -140,8 +140,14 @@ test('keeps the Deck image instruction inside the image callout', () => {
 
   assert.match(
     block,
-    /> \[!shotdeck-image\] Deck 原图\n> 将 Deck 导出的原图拖到本框内/,
+    /> \[!shotdeck-image\|YV9XGDC7\] Deck 原图\n> 将 Deck 导出的原图拖到本框内/,
   );
+});
+
+test('writes the stable ShotDeck id into image callout metadata', () => {
+  const shot = parseShotDeckHtml(fixture('back-to-black-1.html'));
+  const output = renderShotBlock(shot);
+  assert.match(output, /> \[!shotdeck-image\|YV9XGDC7\] Deck 原图/);
 });
 
 test('never repeats film-level fields inside a shot block', () => {

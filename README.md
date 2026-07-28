@@ -80,6 +80,19 @@ Click any normal-size image in the Obsidian workspace:
 
 The viewer can be disabled from the ShotDeck Capture settings.
 
+## Release notes
+
+### 0.1.6
+
+- Targets every Deck image card by its stable ShotDeck shot ID, so long-note
+  virtualization cannot redirect a later drop to an earlier shot.
+- Captures file drops before Obsidian's native attachment handler to prevent
+  duplicate attachments and competing note edits.
+- Preserves the source image aspect ratio in the built-in lightbox, including
+  when a theme applies its own image sizing rules.
+- Isolates startup maintenance tasks so a single unreadable note cannot prevent
+  the plugin from loading.
+
 ## Development
 
 No runtime dependencies are required for the current build script.
@@ -121,4 +134,3 @@ ShotDeck/Film Library/
 ## License
 
 [MIT](LICENSE)
-

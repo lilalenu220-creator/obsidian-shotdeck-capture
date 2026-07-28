@@ -17,10 +17,15 @@ const {
   processInboxContent,
   remapSettingsAfterRename,
 } = __require("src/inbox.js");
-const { replaceShotImageAtIndex, replaceShotImageAtLine } = __require("src/images.js");
+const {
+  replaceShotImageAtIndex,
+  replaceShotImageAtLine,
+  replaceShotImageById,
+} = __require("src/images.js");
 const { normalizeDocumentLayout } = __require("src/layout.js");
 const { filmFileName, mergeShotIntoDocument } = __require("src/merge.js");
 const { parseShotDeckHtml } = __require("src/parser.js");
+const { runStartupTask } = __require("src/startup.js");
 
 const DEFAULT_SETTINGS = {
   inboxPath: 'ShotDeck/_Inbox/ShotDeck Inbox.md',
@@ -30,7 +35,8 @@ const DEFAULT_SETTINGS = {
 
 class ShotDeckCapturePlugin extends Plugin {
   async onload() {
-    await this.loadSettings();
+    const settingsResult = await runStartupTask('load settings', () => this.loadSettings());
+    if (!settingsResult.ok) this.settings = { ...DEFAULT_SETTINGS };
     this.processing = false;
     this.pendingTimer = null;
 
@@ -81,19 +87,18 @@ class ShotDeckCapturePlugin extends Plugin {
           callout,
           this,
           context.sourcePath,
+          callout.dataset.calloutMetadata || '',
           section?.lineStart,
         ));
       }
     });
 
-    await this.ensureInbox();
-    await this.normalizeLibraryDocuments();
+    await runStartupTask('ensure inbox', () => this.ensureInbox());
+    await runStartupTask('normalize library', () => this.normalizeLibraryDocuments());
     this.app.workspace.onLayoutReady(async () => {
-      try {
-        await this.normalizeLibraryDocuments();
-      } catch (error) {
-        console.error('ShotDeck layout migration failed', error);
-      }
+      await runStartupTask('normalize library after layout ready', () => (
+        this.normalizeLibraryDocuments()
+      ));
     });
     this.scheduleInbox(this.app.vault.getAbstractFileByPath(this.inboxPath));
   }
@@ -175,7 +180,7 @@ class ShotDeckCapturePlugin extends Plugin {
     }
   }
 
-  async importDroppedImages(files, sourcePath, lineStart, calloutIndex) {
+  async importDroppedImages(files, sourcePath, shotId, lineStart, calloutIndex) {
     const imageFiles = Array.from(files || []).filter((file) => (
       file.type?.startsWith('image/')
       || /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(file.name || '')
@@ -204,13 +209,13 @@ class ShotDeckCapturePlugin extends Plugin {
 
     await this.app.vault.process(sourceFile, (markdown) => {
       try {
-        // The rendered callout order is calculated at drop time. Obsidian can
-        // report a shared or stale source line when several callouts were
-        // rendered as one section, which previously caused a later drop to
-        // replace the first shot's image.
-        return replaceShotImageAtIndex(markdown, calloutIndex, attachmentPaths);
+        return replaceShotImageById(markdown, shotId, attachmentPaths);
       } catch (_error) {
-        return replaceShotImageAtLine(markdown, lineStart, attachmentPaths);
+        try {
+          return replaceShotImageAtLine(markdown, lineStart, attachmentPaths);
+        } catch (_lineError) {
+          return replaceShotImageAtIndex(markdown, calloutIndex, attachmentPaths);
+        }
       }
     });
 
@@ -403,11 +408,12 @@ class ImageLightboxModal extends Modal {
 }
 
 class ShotDeckImageDropChild extends MarkdownRenderChild {
-  constructor(callout, plugin, sourcePath, lineStart) {
+  constructor(callout, plugin, sourcePath, shotId, lineStart) {
     super(callout);
     this.callout = callout;
     this.plugin = plugin;
     this.sourcePath = sourcePath;
+    this.shotId = shotId;
     this.lineStart = lineStart;
   }
 
@@ -418,23 +424,30 @@ class ShotDeckImageDropChild extends MarkdownRenderChild {
       delete this.callout.dataset.shotdeckDropReady;
     });
 
-    const allowDrop = (event) => {
+    const captureDrop = (event) => {
+      if (!this.callout.contains(event.target)) return false;
       if (!event.dataTransfer?.types?.includes('Files')) return;
       event.preventDefault();
       event.stopPropagation();
+      event.stopImmediatePropagation();
+      return true;
+    };
+
+    const allowDrop = (event) => {
+      if (!captureDrop(event)) return;
       event.dataTransfer.dropEffect = 'copy';
       this.callout.classList.add('is-shotdeck-drag-over');
     };
 
-    this.registerDomEvent(this.callout, 'dragenter', allowDrop, { capture: true });
-    this.registerDomEvent(this.callout, 'dragover', allowDrop, { capture: true });
-    this.registerDomEvent(this.callout, 'dragleave', (event) => {
+    this.registerDomEvent(window, 'dragenter', allowDrop, { capture: true });
+    this.registerDomEvent(window, 'dragover', allowDrop, { capture: true });
+    this.registerDomEvent(window, 'dragleave', (event) => {
+      if (!this.callout.contains(event.target)) return;
       if (event.relatedTarget && this.callout.contains(event.relatedTarget)) return;
       this.callout.classList.remove('is-shotdeck-drag-over');
     }, { capture: true });
-    this.registerDomEvent(this.callout, 'drop', async (event) => {
-      event.preventDefault();
-      event.stopPropagation();
+    this.registerDomEvent(window, 'drop', async (event) => {
+      if (!captureDrop(event)) return;
       this.callout.classList.remove('is-shotdeck-drag-over');
 
       const root = this.callout.closest('.markdown-preview-view') || this.callout.ownerDocument;
@@ -447,6 +460,7 @@ class ShotDeckImageDropChild extends MarkdownRenderChild {
         await this.plugin.importDroppedImages(
           event.dataTransfer?.files,
           this.sourcePath,
+          this.shotId,
           this.lineStart,
           calloutIndex,
         );
@@ -611,10 +625,11 @@ module.exports = {
 
 },
 "src/images.js": function(module, exports, __require, require) {
-const IMAGE_CALLOUT = /^> \[!shotdeck-image\](?:\s.*)?$/;
+const IMAGE_CALLOUT = /^> \[!shotdeck-image(?:\|([^\]]+))?\](?:\s.*)?$/;
 const IMAGE_SLOT = /^<!-- shotdeck-image-slot\b/;
 const SHOT_START = /^<!-- shotdeck-shot:start\b/;
 const SHOT_END = /^<!-- shotdeck-shot:end\b/;
+const ID_ATTRIBUTE = /\bid="([^"]+)"/;
 
 function normalizeAttachmentPath(filePath) {
   return String(filePath || '')
@@ -642,7 +657,15 @@ function imageSections(lines) {
     ) slot += 1;
 
     if (slot < lines.length && IMAGE_SLOT.test(lines[slot])) {
-      sections.push({ start, header, slot });
+      const metadataId = lines[header].match(IMAGE_CALLOUT)?.[1]?.trim();
+      const slotId = lines[slot].match(ID_ATTRIBUTE)?.[1]?.trim();
+      const startId = lines[start].match(ID_ATTRIBUTE)?.[1]?.trim();
+      sections.push({
+        start,
+        header,
+        slot,
+        id: metadataId || slotId || startId || '',
+      });
     }
   }
 
@@ -662,10 +685,22 @@ function replaceSection(markdown, section, attachmentPaths) {
   lines.splice(
     section.header,
     section.slot - section.header,
-    '> [!shotdeck-image] Deck 原图',
+    section.id
+      ? `> [!shotdeck-image|${section.id}] Deck 原图`
+      : '> [!shotdeck-image] Deck 原图',
     ...embeds,
   );
   return lines.join(newline);
+}
+
+function replaceShotImageById(markdown, shotId, attachmentPaths) {
+  const id = String(shotId || '').trim();
+  if (!id) throw new Error('当前镜头缺少稳定的 ShotDeck ID');
+
+  const lines = String(markdown || '').split(/\r?\n/);
+  const section = imageSections(lines).find((candidate) => candidate.id === id);
+  if (!section) throw new Error(`无法定位 ShotDeck 镜头：${id}`);
+  return replaceSection(String(markdown || ''), section, attachmentPaths);
 }
 
 function replaceShotImageAtLine(markdown, lineNumber, attachmentPaths) {
@@ -695,6 +730,7 @@ function replaceShotImageAtIndex(markdown, index, attachmentPaths) {
 }
 
 module.exports = {
+  replaceShotImageById,
   replaceShotImageAtIndex,
   replaceShotImageAtLine,
 };
@@ -771,6 +807,13 @@ function normalizeShotBlock(block) {
   ];
 
   let output = block;
+  const shotId = block.match(/<!-- shotdeck-shot:start\b[^>]*\bid="([^"]+)"/)?.[1];
+  if (shotId) {
+    output = output.replace(
+      /^> \[!shotdeck-image(?:\|[^\]]+)?\](.*)$/m,
+      `> [!shotdeck-image|${shotId}]$1`,
+    );
+  }
   if (coreMatch) {
     output = output.replace(corePattern, (original) => keepTrailingNewline(
       original,
@@ -1100,7 +1143,7 @@ function renderShotBlock(shot) {
     `## 镜头 ${time}`,
     `<!-- shotdeck-source id="${commentAttribute(id)}" image-url="${commentAttribute(shot.imageUrl)}" -->`,
     [
-      '> [!shotdeck-image] Deck 原图',
+      `> [!shotdeck-image|${commentAttribute(id)}] Deck 原图`,
       '> 将 Deck 导出的原图拖到本框内；放入图片后可删除这句提示。',
     ].join('\n'),
     `<!-- shotdeck-image-slot id="${commentAttribute(id)}" -->`,
@@ -1394,6 +1437,19 @@ module.exports = {
   parseHtml,
   textContent,
 };
+
+},
+"src/startup.js": function(module, exports, __require, require) {
+async function runStartupTask(label, task, logger = console.error) {
+  try {
+    return { ok: true, value: await task() };
+  } catch (error) {
+    logger(`ShotDeck startup task failed: ${label}`, error);
+    return { ok: false, error };
+  }
+}
+
+module.exports = { runStartupTask };
 
 }
 };

@@ -68,6 +68,13 @@ function normalizeShotBlock(block) {
   ];
 
   let output = block;
+  const shotId = block.match(/<!-- shotdeck-shot:start\b[^>]*\bid="([^"]+)"/)?.[1];
+  if (shotId) {
+    output = output.replace(
+      /^> \[!shotdeck-image(?:\|[^\]]+)?\](.*)$/m,
+      `> [!shotdeck-image|${shotId}]$1`,
+    );
+  }
   if (coreMatch) {
     output = output.replace(corePattern, (original) => keepTrailingNewline(
       original,

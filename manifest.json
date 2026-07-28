@@ -1,7 +1,7 @@
 {
   "id": "shotdeck-capture",
   "name": "ShotDeck Capture",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "minAppVersion": "1.8.0",
   "description": "Capture ShotDeck metadata, group shots by film, attach Deck exports, and inspect images in a lightbox.",
   "author": "Marbird",

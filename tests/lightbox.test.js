@@ -34,3 +34,10 @@ test('styles the full-screen image viewer independently of ShotDeck cards', () =
   assert.match(styles, /\.shotdeck-lightbox-image/);
   assert.match(styles, /cursor:\s*zoom-in/);
 });
+
+test('the lightbox preserves the source image aspect ratio against theme rules', () => {
+  assert.match(styles, /\.shotdeck-lightbox-image\s*\{[\s\S]*width:\s*auto\s*!important/);
+  assert.match(styles, /\.shotdeck-lightbox-image\s*\{[\s\S]*height:\s*auto\s*!important/);
+  assert.match(styles, /\.shotdeck-lightbox-image\s*\{[\s\S]*aspect-ratio:\s*auto\s*!important/);
+  assert.match(styles, /\.shotdeck-lightbox-image\s*\{[\s\S]*rotate:\s*none\s*!important/);
+});

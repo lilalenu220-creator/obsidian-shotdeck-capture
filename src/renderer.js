@@ -101,7 +101,7 @@ function renderShotBlock(shot) {
     `## 镜头 ${time}`,
     `<!-- shotdeck-source id="${commentAttribute(id)}" image-url="${commentAttribute(shot.imageUrl)}" -->`,
     [
-      '> [!shotdeck-image] Deck 原图',
+      `> [!shotdeck-image|${commentAttribute(id)}] Deck 原图`,
       '> 将 Deck 导出的原图拖到本框内；放入图片后可删除这句提示。',
     ].join('\n'),
     `<!-- shotdeck-image-slot id="${commentAttribute(id)}" -->`,
