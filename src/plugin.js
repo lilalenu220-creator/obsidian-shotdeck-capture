@@ -326,7 +326,7 @@ class ImageLightboxModal extends Modal {
     const zoomLabel = stage.createDiv({ cls: 'shotdeck-lightbox-zoom', text: '100%' });
     const help = stage.createDiv({
       cls: 'shotdeck-lightbox-help',
-      text: '滚轮切换 · Ctrl/Cmd + 滚轮缩放 · 拖动查看 · 双击复位 · Esc 关闭',
+      text: '多图：滚轮切换，Ctrl/Cmd + 滚轮缩放 · 单图：滚轮缩放 · 拖动查看 · 双击复位 · Esc 关闭',
     });
 
     let scale = 1;
