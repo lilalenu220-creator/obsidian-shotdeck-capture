@@ -17,6 +17,10 @@ const {
 const {
   collectDocumentGallery,
   createGalleryViewState,
+  galleryButtonDelta,
+  galleryKeyboardDelta,
+  galleryThumbnailIndex,
+  galleryWheelAction,
   moveGalleryViewState,
   replaceShotImageAtIndex,
   replaceShotImageAtLine,
@@ -391,28 +395,31 @@ class ImageLightboxModal extends Modal {
         thumbnail.createEl('img', { attr: { src: item.source, alt: item.altText } });
         thumbnails.push(thumbnail);
         listen(thumbnail, 'click', () => {
-          updateImage(createGalleryViewState(this.items, itemIndex));
+          const targetIndex = galleryThumbnailIndex(itemIndex, this.items.length);
+          if (targetIndex !== null) updateImage(createGalleryViewState(this.items, targetIndex));
         });
       });
       listen(previousButton, 'click', (event) => {
         event.stopPropagation();
-        navigate(-1);
+        navigate(galleryButtonDelta('previous'));
       });
       listen(nextButton, 'click', (event) => {
         event.stopPropagation();
-        navigate(1);
+        navigate(galleryButtonDelta('next'));
       });
     }
 
     listen(stage, 'wheel', (event) => {
       event.preventDefault();
-      if (this.items.length > 1 && !(event.ctrlKey || event.metaKey)) {
+      const action = galleryWheelAction(event);
+      if (this.items.length > 1 && action.type === 'navigate') {
         if (this.wheelTimer) return;
-        navigate(event.deltaY < 0 ? -1 : 1);
+        navigate(action.delta);
         this.wheelTimer = window.setTimeout(() => { this.wheelTimer = null; }, 120);
         return;
       }
-      const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18;
+      if (action.type === 'none') return;
+      const factor = action.delta < 0 ? 1.18 : 1 / 1.18;
       scale = Math.min(8, Math.max(0.25, scale * factor));
       if (scale <= 1) {
         offsetX = 0;
@@ -463,13 +470,10 @@ class ImageLightboxModal extends Modal {
     });
 
     listen(document, 'keydown', (event) => {
-      if (event.key === 'ArrowLeft' && this.items.length > 1) {
+      const delta = galleryKeyboardDelta(event.key);
+      if (delta && this.items.length > 1) {
         event.preventDefault();
-        navigate(-1);
-      }
-      if (event.key === 'ArrowRight' && this.items.length > 1) {
-        event.preventDefault();
-        navigate(1);
+        navigate(delta);
       }
     });
 

@@ -154,9 +154,36 @@ function moveGalleryViewState(state, delta) {
   return createGalleryViewState(items, moveGalleryIndex(state?.index, delta, items.length));
 }
 
+function galleryKeyboardDelta(key) {
+  if (key === 'ArrowLeft') return -1;
+  if (key === 'ArrowRight') return 1;
+  return 0;
+}
+
+function galleryButtonDelta(action) {
+  if (action === 'previous') return -1;
+  if (action === 'next') return 1;
+  return 0;
+}
+
+function galleryWheelAction({ deltaX = 0, deltaY = 0, ctrlKey = false, metaKey = false } = {}) {
+  const primaryDelta = Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
+  const delta = primaryDelta < 0 ? -1 : primaryDelta > 0 ? 1 : 0;
+  if (ctrlKey || metaKey) return { type: 'zoom', delta };
+  return delta ? { type: 'navigate', delta } : { type: 'none', delta: 0 };
+}
+
+function galleryThumbnailIndex(index, length) {
+  return Number.isInteger(index) && index >= 0 && index < length ? index : null;
+}
+
 module.exports = {
   collectDocumentGallery,
   createGalleryViewState,
+  galleryButtonDelta,
+  galleryKeyboardDelta,
+  galleryThumbnailIndex,
+  galleryWheelAction,
   moveGalleryIndex,
   moveGalleryViewState,
   replaceShotImageById,

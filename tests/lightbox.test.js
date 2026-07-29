@@ -4,6 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   createGalleryViewState,
+  galleryButtonDelta,
+  galleryKeyboardDelta,
+  galleryThumbnailIndex,
+  galleryWheelAction,
   moveGalleryViewState,
 } = require('../src/images');
 
@@ -34,16 +38,26 @@ test('the image viewer supports wheel zoom, pointer drag, reset and escape-close
   assert.match(pluginSource, /class ImageLightboxModal extends Modal/);
 });
 
-test('the gallery lightbox supports keyboard, wheel navigation and modifier zoom', () => {
-  assert.match(pluginSource, /event\.key === 'ArrowLeft'/);
-  assert.match(pluginSource, /event\.key === 'ArrowRight'/);
-  assert.match(pluginSource, /event\.ctrlKey \|\| event\.metaKey/);
-  assert.match(pluginSource, /moveGalleryViewState\(this\.galleryState, delta\)/);
+test('the gallery lightbox creates navigation and filmstrip controls', () => {
   assert.match(pluginSource, /shotdeck-lightbox-nav/);
   assert.match(pluginSource, /shotdeck-lightbox-counter/);
   assert.match(pluginSource, /shotdeck-lightbox-filmstrip/);
   assert.match(pluginSource, /shotdeck-lightbox-thumbnail/);
   assert.match(pluginSource, /toggleClass\('is-active'/);
+});
+
+test('gallery event actions map every control to the intended navigation or zoom behavior', () => {
+  assert.equal(galleryKeyboardDelta('ArrowLeft'), -1);
+  assert.equal(galleryKeyboardDelta('ArrowRight'), 1);
+  assert.equal(galleryButtonDelta('previous'), -1);
+  assert.equal(galleryButtonDelta('next'), 1);
+  assert.deepEqual(galleryWheelAction({ deltaY: 20 }), { type: 'navigate', delta: 1 });
+  assert.deepEqual(galleryWheelAction({ deltaX: 20, deltaY: 0 }), { type: 'navigate', delta: 1 });
+  assert.deepEqual(galleryWheelAction({ deltaY: -20 }), { type: 'navigate', delta: -1 });
+  assert.deepEqual(galleryWheelAction({ deltaX: -20, deltaY: 0 }), { type: 'navigate', delta: -1 });
+  assert.deepEqual(galleryWheelAction({ deltaY: 20, ctrlKey: true }), { type: 'zoom', delta: 1 });
+  assert.deepEqual(galleryWheelAction({ deltaY: -20, metaKey: true }), { type: 'zoom', delta: -1 });
+  assert.equal(galleryThumbnailIndex(2, 3), 2);
 });
 
 test('gallery view state wraps navigation and resets pan and zoom on image changes', () => {
