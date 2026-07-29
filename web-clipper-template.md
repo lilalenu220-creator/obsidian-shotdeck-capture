@@ -1,5 +1,11 @@
 # Web Clipper template: ShotDeck Quick Capture
 
+## 直接导入（推荐）
+
+[下载并导入 ShotDeck Quick Capture 模板](templates/ShotDeck-Quick-Capture.json)。在 Obsidian Web Clipper 的“Settings → Templates → Import”中导入此文件，然后选择你自己的 Obsidian 保管库。
+
+以下保留可手动复制的设置，供无法导入或需要调整模板时使用。
+
 ## 固定设置
 
 - 行为：添加到现有笔记末尾
