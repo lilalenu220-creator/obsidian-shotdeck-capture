@@ -15,6 +15,8 @@ const {
   remapSettingsAfterRename,
 } = require('./inbox');
 const {
+  collectDocumentGallery,
+  moveGalleryIndex,
   replaceShotImageAtIndex,
   replaceShotImageAtLine,
   replaceShotImageById,
@@ -69,7 +71,8 @@ class ShotDeckCapturePlugin extends Plugin {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      new ImageLightboxModal(this.app, source, image.alt || '').open();
+      const gallery = collectDocumentGallery(image);
+      new ImageLightboxModal(this.app, gallery).open();
     }, { capture: true });
     this.registerMarkdownPostProcessor((element, context) => {
       const callouts = [];
@@ -287,11 +290,12 @@ class ShotDeckCapturePlugin extends Plugin {
 }
 
 class ImageLightboxModal extends Modal {
-  constructor(app, source, altText = '') {
+  constructor(app, { items, index } = {}) {
     super(app);
-    this.source = source;
-    this.altText = altText;
+    this.items = Array.isArray(items) && items.length > 0 ? items : [];
+    this.index = moveGalleryIndex(index, 0, this.items.length);
     this.cleanup = [];
+    this.wheelTimer = null;
   }
 
   onOpen() {
@@ -303,8 +307,8 @@ class ImageLightboxModal extends Modal {
     const image = stage.createEl('img', {
       cls: 'shotdeck-lightbox-image',
       attr: {
-        src: this.source,
-        alt: this.altText,
+        src: '',
+        alt: '',
         draggable: 'false',
       },
     });
@@ -314,9 +318,9 @@ class ImageLightboxModal extends Modal {
       attr: { 'aria-label': '关闭图片查看器' },
     });
     const zoomLabel = stage.createDiv({ cls: 'shotdeck-lightbox-zoom', text: '100%' });
-    stage.createDiv({
+    const help = stage.createDiv({
       cls: 'shotdeck-lightbox-help',
-      text: '滚轮缩放 · 拖动查看 · 双击复位 · Esc 关闭',
+      text: '滚轮切换 · Ctrl/Cmd + 滚轮缩放 · 拖动查看 · 双击复位 · Esc 关闭',
     });
 
     let scale = 1;
@@ -343,8 +347,67 @@ class ImageLightboxModal extends Modal {
       this.cleanup.push(() => element.removeEventListener(type, handler, options));
     };
 
+    const updateImage = () => {
+      const item = this.items[this.index];
+      image.src = item?.source || '';
+      image.alt = item?.altText || '';
+      reset();
+      counter?.setText(`${this.index + 1} / ${this.items.length}`);
+      for (const thumbnail of thumbnails) {
+        thumbnail.toggleClass('is-active', Number(thumbnail.dataset.index) === this.index);
+      }
+    };
+    const navigate = (delta) => {
+      this.index = moveGalleryIndex(this.index, delta, this.items.length);
+      updateImage();
+    };
+
+    let counter = null;
+    const thumbnails = [];
+    if (this.items.length > 1) {
+      const previousButton = stage.createEl('button', {
+        cls: 'shotdeck-lightbox-nav shotdeck-lightbox-nav-previous',
+        text: '‹',
+        attr: { 'aria-label': '上一张图片' },
+      });
+      const nextButton = stage.createEl('button', {
+        cls: 'shotdeck-lightbox-nav shotdeck-lightbox-nav-next',
+        text: '›',
+        attr: { 'aria-label': '下一张图片' },
+      });
+      counter = stage.createDiv({ cls: 'shotdeck-lightbox-counter' });
+      const filmstrip = this.contentEl.createDiv({ cls: 'shotdeck-lightbox-filmstrip' });
+      this.items.forEach((item, itemIndex) => {
+        const thumbnail = filmstrip.createEl('button', {
+          cls: 'shotdeck-lightbox-thumbnail',
+          attr: { type: 'button', 'aria-label': `查看第 ${itemIndex + 1} 张图片` },
+        });
+        thumbnail.dataset.index = String(itemIndex);
+        thumbnail.createEl('img', { attr: { src: item.source, alt: item.altText } });
+        thumbnails.push(thumbnail);
+        listen(thumbnail, 'click', () => {
+          this.index = itemIndex;
+          updateImage();
+        });
+      });
+      listen(previousButton, 'click', (event) => {
+        event.stopPropagation();
+        navigate(-1);
+      });
+      listen(nextButton, 'click', (event) => {
+        event.stopPropagation();
+        navigate(1);
+      });
+    }
+
     listen(stage, 'wheel', (event) => {
       event.preventDefault();
+      if (this.items.length > 1 && !(event.ctrlKey || event.metaKey)) {
+        if (this.wheelTimer) return;
+        navigate(event.deltaY < 0 ? -1 : 1);
+        this.wheelTimer = window.setTimeout(() => { this.wheelTimer = null; }, 120);
+        return;
+      }
       const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18;
       scale = Math.min(8, Math.max(0.25, scale * factor));
       if (scale <= 1) {
@@ -395,10 +458,22 @@ class ImageLightboxModal extends Modal {
       this.close();
     });
 
-    renderTransform();
+    listen(document, 'keydown', (event) => {
+      if (event.key === 'ArrowLeft' && this.items.length > 1) {
+        event.preventDefault();
+        navigate(-1);
+      }
+      if (event.key === 'ArrowRight' && this.items.length > 1) {
+        event.preventDefault();
+        navigate(1);
+      }
+    });
+
+    updateImage();
   }
 
   onClose() {
+    if (this.wheelTimer) window.clearTimeout(this.wheelTimer);
     for (const dispose of this.cleanup.splice(0)) dispose();
     this.contentEl.empty();
   }

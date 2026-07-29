@@ -36,6 +36,89 @@ const SAMPLE = `<!-- shotdeck-shot:start id="FIRST" -->
 
 <!-- shotdeck-shot:end id="SECOND" -->`;
 
+function image(source, alt, options = {}) {
+  return {
+    src: source,
+    currentSrc: options.currentSrc || '',
+    alt,
+    closest(selector) {
+      if (selector === '.shotdeck-lightbox-modal, .image-toolkit-view-container') {
+        return options.excluded ? {} : null;
+      }
+      if (selector === '.callout[data-callout="shotdeck-image"]') {
+        return options.deckCallout || null;
+      }
+      return null;
+    },
+  };
+}
+
+function documentFixture(images) {
+  return {
+    querySelectorAll(selector) {
+      assert.equal(selector, 'img');
+      return images;
+    },
+  };
+}
+
+test('collects Deck images in document order and keeps the clicked image index', () => {
+  assert.equal(typeof imageUtils.collectDocumentGallery, 'function');
+
+  const callout = {};
+  const first = image('deck-first-fallback.jpg', '第一镜', { currentSrc: 'deck-first.jpg', deckCallout: callout });
+  const clicked = image('deck-second.jpg', '第二镜', { deckCallout: callout });
+  const third = image('deck-third.jpg', '第三镜', { deckCallout: callout });
+  const normal = image('normal.jpg', '普通图');
+  const active = Object.assign(clicked, { ownerDocument: documentFixture([normal, first, clicked, third]) });
+
+  assert.deepEqual(imageUtils.collectDocumentGallery(active), {
+    items: [
+      { source: 'deck-first.jpg', altText: '第一镜' },
+      { source: 'deck-second.jpg', altText: '第二镜' },
+      { source: 'deck-third.jpg', altText: '第三镜' },
+    ],
+    index: 1,
+  });
+});
+
+test('collects only normal document images outside Deck callouts and excludes viewer tooling', () => {
+  assert.equal(typeof imageUtils.collectDocumentGallery, 'function');
+
+  const callout = {};
+  const first = image('normal-first.jpg', '普通一');
+  const deck = image('deck.jpg', 'Deck', { deckCallout: callout });
+  const clicked = image('normal-second.jpg', '普通二');
+  const lightbox = image('viewer.jpg', '查看器', { excluded: true });
+  const toolkit = image('toolkit.jpg', '工具', { excluded: true });
+  const active = Object.assign(clicked, { ownerDocument: documentFixture([first, deck, clicked, lightbox, toolkit]) });
+
+  assert.deepEqual(imageUtils.collectDocumentGallery(active), {
+    items: [
+      { source: 'normal-first.jpg', altText: '普通一' },
+      { source: 'normal-second.jpg', altText: '普通二' },
+    ],
+    index: 1,
+  });
+});
+
+test('falls back to a one-image gallery and wraps gallery indexes safely', () => {
+  assert.equal(typeof imageUtils.collectDocumentGallery, 'function');
+  assert.equal(typeof imageUtils.moveGalleryIndex, 'function');
+
+  const active = image('only.jpg', '唯一图');
+  active.ownerDocument = documentFixture([]);
+  assert.deepEqual(imageUtils.collectDocumentGallery(active), {
+    items: [{ source: 'only.jpg', altText: '唯一图' }],
+    index: 0,
+  });
+  assert.equal(imageUtils.moveGalleryIndex(0, -1, 3), 2);
+  assert.equal(imageUtils.moveGalleryIndex(2, 1, 3), 0);
+  assert.equal(imageUtils.moveGalleryIndex(1, 7, 3), 2);
+  assert.equal(imageUtils.moveGalleryIndex(1, 1, 0), 0);
+  assert.equal(imageUtils.moveGalleryIndex(1, 1, Number.NaN), 0);
+});
+
 test('replaces only the image callout targeted by its source line', () => {
   assert.equal(typeof imageUtils.replaceShotImageAtLine, 'function');
 

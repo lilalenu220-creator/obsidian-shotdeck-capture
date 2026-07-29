@@ -102,7 +102,39 @@ function replaceShotImageAtIndex(markdown, index, attachmentPaths) {
   return replaceSection(String(markdown || ''), section, attachmentPaths);
 }
 
+function galleryItem(image) {
+  const source = image?.currentSrc || image?.src || '';
+  return { source, altText: image?.alt || '' };
+}
+
+function collectDocumentGallery(activeImage) {
+  const activeItem = galleryItem(activeImage);
+  const activeCallout = activeImage?.closest?.('.callout[data-callout="shotdeck-image"]');
+  const images = Array.from(activeImage?.ownerDocument?.querySelectorAll?.('img') || []);
+  const items = images
+    .filter((image) => !image.closest?.('.shotdeck-lightbox-modal, .image-toolkit-view-container'))
+    .filter((image) => {
+      const imageCallout = image.closest?.('.callout[data-callout="shotdeck-image"]');
+      return activeCallout ? Boolean(imageCallout) : !imageCallout;
+    })
+    .map((image) => ({ image, item: galleryItem(image) }))
+    .filter(({ item }) => Boolean(item.source));
+
+  const index = items.findIndex(({ image }) => image === activeImage);
+  if (index < 0) return { items: [activeItem], index: 0 };
+  return { items: items.map(({ item }) => item), index };
+}
+
+function moveGalleryIndex(currentIndex, delta, length) {
+  if (!Number.isInteger(length) || length <= 0) return 0;
+  const current = Number.isFinite(currentIndex) ? Math.trunc(currentIndex) : 0;
+  const movement = Number.isFinite(delta) ? Math.trunc(delta) : 0;
+  return ((current + movement) % length + length) % length;
+}
+
 module.exports = {
+  collectDocumentGallery,
+  moveGalleryIndex,
   replaceShotImageById,
   replaceShotImageAtIndex,
   replaceShotImageAtLine,
