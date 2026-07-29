@@ -13,7 +13,7 @@ An Obsidian plugin for quickly collecting ShotDeck shot metadata without an AI i
 - Renders tags, core visual parameters, and collapsed technical parameters in a compact two-column layout.
 - Preserves optional and previously unknown ShotDeck fields.
 - Accepts Deck-exported JPG/PNG files by dragging them onto the matching `Deck original` card.
-- Opens normal note images and standalone PNG/JPG files in a built-in lightbox with wheel zoom, drag, double-click reset, and Esc-to-close.
+- Opens normal note images and standalone PNG/JPG files in a built-in lightbox. Ordinary wheel scrolling, Left/Right, the viewer buttons, and the filmstrip navigate images; Ctrl/Cmd+wheel zooms; drag pans; double-click resets; Esc closes.
 
 ## Requirements
 
@@ -35,6 +35,8 @@ An Obsidian plugin for quickly collecting ShotDeck shot metadata without an AI i
 5. Open **Settings → Community plugins** and enable **ShotDeck Capture**.
 
 ## Configure Web Clipper
+
+For the quickest setup, import [`templates/ShotDeck-Quick-Capture.json`](templates/ShotDeck-Quick-Capture.json) directly into Obsidian Web Clipper. After importing it, choose your own vault before saving the template.
 
 Create a Web Clipper template with these settings:
 
@@ -73,14 +75,22 @@ The Inbox and library paths can be changed in the plugin settings. Folder rename
 
 Click any normal-size image in the Obsidian workspace:
 
-- Mouse wheel: zoom
+- Ordinary mouse wheel, Left/Right keys, viewer buttons, or the filmstrip: navigate images
+- Ctrl/Cmd + mouse wheel: zoom
 - Drag: pan
 - Double click: reset
-- Esc or the close button: close
+- Esc: close
 
 The viewer can be disabled from the ShotDeck Capture settings.
 
 ## Release notes
+
+### 0.1.7
+
+- Browse every image from the same document in one lightbox, using the wheel,
+  keyboard, viewer controls, or filmstrip to move between images.
+- Includes an importable Obsidian Web Clipper JSON template at
+  [`templates/ShotDeck-Quick-Capture.json`](templates/ShotDeck-Quick-Capture.json).
 
 ### 0.1.6
 
@@ -130,6 +140,28 @@ ShotDeck/Film Library/
 ```
 
 这些路径都可以在插件设置中修改。
+
+## 配置 Web Clipper
+
+最快的方式是把 [`templates/ShotDeck-Quick-Capture.json`](templates/ShotDeck-Quick-Capture.json) 直接导入 Obsidian Web Clipper。导入后，请在保存模板前选择你自己的 Obsidian 库。
+
+如果你需要手动创建模板，使用以下设置：
+
+- 行为：追加到指定笔记
+- 笔记名称：`ShotDeck Inbox`
+- 笔记路径：`ShotDeck/_Inbox`
+- 触发网址：`https://shotdeck.com/`
+- Interpreter：关闭
+
+## 图片查看器
+
+在 Obsidian 工作区中单击普通尺寸的图片：
+
+- 普通滚轮、左右方向键、查看器按钮或底部胶片条：切换图片
+- Ctrl/Cmd + 滚轮：缩放
+- 拖拽：平移
+- 双击：重置
+- Esc：关闭
 
 ## License
 
