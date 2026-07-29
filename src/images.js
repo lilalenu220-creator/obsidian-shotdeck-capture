@@ -110,7 +110,8 @@ function galleryItem(image) {
 function collectDocumentGallery(activeImage) {
   const activeItem = galleryItem(activeImage);
   const activeCallout = activeImage?.closest?.('.callout[data-callout="shotdeck-image"]');
-  const images = Array.from(activeImage?.ownerDocument?.querySelectorAll?.('img') || []);
+  const galleryScope = activeImage?.closest?.('.workspace-leaf-content');
+  const images = Array.from(galleryScope?.querySelectorAll?.('img') || []);
   const items = images
     .filter((image) => !image.closest?.('.shotdeck-lightbox-modal, .image-toolkit-view-container'))
     .filter((image) => {
@@ -132,9 +133,32 @@ function moveGalleryIndex(currentIndex, delta, length) {
   return ((current + movement) % length + length) % length;
 }
 
+function createGalleryViewState(items, index) {
+  const galleryItems = Array.isArray(items) ? items : [];
+  const currentIndex = moveGalleryIndex(index, 0, galleryItems.length);
+  const item = galleryItems[currentIndex] || { source: '', altText: '' };
+  return {
+    items: galleryItems,
+    index: currentIndex,
+    source: item.source || '',
+    altText: item.altText || '',
+    counter: `${galleryItems.length ? currentIndex + 1 : 0} / ${galleryItems.length}`,
+    scale: 1,
+    offsetX: 0,
+    offsetY: 0,
+  };
+}
+
+function moveGalleryViewState(state, delta) {
+  const items = Array.isArray(state?.items) ? state.items : [];
+  return createGalleryViewState(items, moveGalleryIndex(state?.index, delta, items.length));
+}
+
 module.exports = {
   collectDocumentGallery,
+  createGalleryViewState,
   moveGalleryIndex,
+  moveGalleryViewState,
   replaceShotImageById,
   replaceShotImageAtIndex,
   replaceShotImageAtLine,

@@ -38,6 +38,7 @@ const SAMPLE = `<!-- shotdeck-shot:start id="FIRST" -->
 
 function image(source, alt, options = {}) {
   return {
+    leaf: options.leaf || null,
     src: source,
     currentSrc: options.currentSrc || '',
     alt,
@@ -47,6 +48,9 @@ function image(source, alt, options = {}) {
       }
       if (selector === '.callout[data-callout="shotdeck-image"]') {
         return options.deckCallout || null;
+      }
+      if (selector === '.workspace-leaf-content') {
+        return this.leaf;
       }
       return null;
     },
@@ -70,7 +74,9 @@ test('collects Deck images in document order and keeps the clicked image index',
   const clicked = image('deck-second.jpg', '第二镜', { deckCallout: callout });
   const third = image('deck-third.jpg', '第三镜', { deckCallout: callout });
   const normal = image('normal.jpg', '普通图');
-  const active = Object.assign(clicked, { ownerDocument: documentFixture([normal, first, clicked, third]) });
+  const leaf = documentFixture([normal, first, clicked, third]);
+  [normal, first, clicked, third].forEach((item) => { item.leaf = leaf; });
+  const active = Object.assign(clicked, { ownerDocument: leaf });
 
   assert.deepEqual(imageUtils.collectDocumentGallery(active), {
     items: [
@@ -91,7 +97,9 @@ test('collects only normal document images outside Deck callouts and excludes vi
   const clicked = image('normal-second.jpg', '普通二');
   const lightbox = image('viewer.jpg', '查看器', { excluded: true });
   const toolkit = image('toolkit.jpg', '工具', { excluded: true });
-  const active = Object.assign(clicked, { ownerDocument: documentFixture([first, deck, clicked, lightbox, toolkit]) });
+  const leaf = documentFixture([first, deck, clicked, lightbox, toolkit]);
+  [first, deck, clicked, lightbox, toolkit].forEach((item) => { item.leaf = leaf; });
+  const active = Object.assign(clicked, { ownerDocument: leaf });
 
   assert.deepEqual(imageUtils.collectDocumentGallery(active), {
     items: [
@@ -102,12 +110,44 @@ test('collects only normal document images outside Deck callouts and excludes vi
   });
 });
 
+test('collects images only from the clicked rendered document leaf', () => {
+  assert.equal(typeof imageUtils.collectDocumentGallery, 'function');
+
+  const leftLeaf = documentFixture([]);
+  const rightLeaf = documentFixture([]);
+  const leftFirst = image('left-first.jpg', '左一', { leaf: leftLeaf });
+  const clicked = image('left-second.jpg', '左二', { leaf: leftLeaf });
+  const rightImage = image('right-only.jpg', '右一', { leaf: rightLeaf });
+  leftLeaf.querySelectorAll = () => [leftFirst, clicked];
+  rightLeaf.querySelectorAll = () => [rightImage];
+  clicked.ownerDocument = documentFixture([leftFirst, clicked, rightImage]);
+
+  assert.deepEqual(imageUtils.collectDocumentGallery(clicked), {
+    items: [
+      { source: 'left-first.jpg', altText: '左一' },
+      { source: 'left-second.jpg', altText: '左二' },
+    ],
+    index: 1,
+  });
+});
+
+test('falls back to the clicked image when it has no rendered document container', () => {
+  const active = image('outside.jpg', '单图');
+  const other = image('other-leaf.jpg', '另一分栏');
+  active.ownerDocument = documentFixture([active, other]);
+
+  assert.deepEqual(imageUtils.collectDocumentGallery(active), {
+    items: [{ source: 'outside.jpg', altText: '单图' }],
+    index: 0,
+  });
+});
+
 test('falls back to a one-image gallery and wraps gallery indexes safely', () => {
   assert.equal(typeof imageUtils.collectDocumentGallery, 'function');
   assert.equal(typeof imageUtils.moveGalleryIndex, 'function');
 
   const active = image('only.jpg', '唯一图');
-  active.ownerDocument = documentFixture([]);
+  active.leaf = documentFixture([]);
   assert.deepEqual(imageUtils.collectDocumentGallery(active), {
     items: [{ source: 'only.jpg', altText: '唯一图' }],
     index: 0,

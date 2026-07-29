@@ -16,7 +16,8 @@ const {
 } = require('./inbox');
 const {
   collectDocumentGallery,
-  moveGalleryIndex,
+  createGalleryViewState,
+  moveGalleryViewState,
   replaceShotImageAtIndex,
   replaceShotImageAtLine,
   replaceShotImageById,
@@ -292,8 +293,9 @@ class ShotDeckCapturePlugin extends Plugin {
 class ImageLightboxModal extends Modal {
   constructor(app, { items, index } = {}) {
     super(app);
-    this.items = Array.isArray(items) && items.length > 0 ? items : [];
-    this.index = moveGalleryIndex(index, 0, this.items.length);
+    this.galleryState = createGalleryViewState(items, index);
+    this.items = this.galleryState.items;
+    this.index = this.galleryState.index;
     this.cleanup = [];
     this.wheelTimer = null;
   }
@@ -347,19 +349,22 @@ class ImageLightboxModal extends Modal {
       this.cleanup.push(() => element.removeEventListener(type, handler, options));
     };
 
-    const updateImage = () => {
-      const item = this.items[this.index];
-      image.src = item?.source || '';
-      image.alt = item?.altText || '';
-      reset();
-      counter?.setText(`${this.index + 1} / ${this.items.length}`);
+    const updateImage = (state = createGalleryViewState(this.items, this.index)) => {
+      this.galleryState = state;
+      this.index = state.index;
+      image.src = state.source;
+      image.alt = state.altText;
+      scale = state.scale;
+      offsetX = state.offsetX;
+      offsetY = state.offsetY;
+      renderTransform();
+      counter?.setText(state.counter);
       for (const thumbnail of thumbnails) {
         thumbnail.toggleClass('is-active', Number(thumbnail.dataset.index) === this.index);
       }
     };
     const navigate = (delta) => {
-      this.index = moveGalleryIndex(this.index, delta, this.items.length);
-      updateImage();
+      updateImage(moveGalleryViewState(this.galleryState, delta));
     };
 
     let counter = null;
@@ -386,8 +391,7 @@ class ImageLightboxModal extends Modal {
         thumbnail.createEl('img', { attr: { src: item.source, alt: item.altText } });
         thumbnails.push(thumbnail);
         listen(thumbnail, 'click', () => {
-          this.index = itemIndex;
-          updateImage();
+          updateImage(createGalleryViewState(this.items, itemIndex));
         });
       });
       listen(previousButton, 'click', (event) => {
@@ -469,7 +473,7 @@ class ImageLightboxModal extends Modal {
       }
     });
 
-    updateImage();
+    updateImage(this.galleryState);
   }
 
   onClose() {
