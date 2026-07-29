@@ -1,6 +1,6 @@
 {
   "name": "obsidian-shotdeck-capture",
-  "version": "0.1.7",
+  "version": "0.1.6",
   "description": "Instantly formats ShotDeck captures and groups shots from the same film into one Obsidian note.",
   "private": true,
   "author": "Marbird",

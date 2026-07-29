@@ -18,13 +18,6 @@ const {
   remapSettingsAfterRename,
 } = __require("src/inbox.js");
 const {
-  collectDocumentGallery,
-  createGalleryViewState,
-  galleryButtonDelta,
-  galleryKeyboardDelta,
-  galleryThumbnailIndex,
-  galleryWheelAction,
-  moveGalleryViewState,
   replaceShotImageAtIndex,
   replaceShotImageAtLine,
   replaceShotImageById,
@@ -79,8 +72,7 @@ class ShotDeckCapturePlugin extends Plugin {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      const gallery = collectDocumentGallery(image);
-      new ImageLightboxModal(this.app, gallery).open();
+      new ImageLightboxModal(this.app, source, image.alt || '').open();
     }, { capture: true });
     this.registerMarkdownPostProcessor((element, context) => {
       const callouts = [];
@@ -298,13 +290,11 @@ class ShotDeckCapturePlugin extends Plugin {
 }
 
 class ImageLightboxModal extends Modal {
-  constructor(app, { items, index } = {}) {
+  constructor(app, source, altText = '') {
     super(app);
-    this.galleryState = createGalleryViewState(items, index);
-    this.items = this.galleryState.items;
-    this.index = this.galleryState.index;
+    this.source = source;
+    this.altText = altText;
     this.cleanup = [];
-    this.wheelTimer = null;
   }
 
   onOpen() {
@@ -316,8 +306,8 @@ class ImageLightboxModal extends Modal {
     const image = stage.createEl('img', {
       cls: 'shotdeck-lightbox-image',
       attr: {
-        src: '',
-        alt: '',
+        src: this.source,
+        alt: this.altText,
         draggable: 'false',
       },
     });
@@ -327,9 +317,9 @@ class ImageLightboxModal extends Modal {
       attr: { 'aria-label': '关闭图片查看器' },
     });
     const zoomLabel = stage.createDiv({ cls: 'shotdeck-lightbox-zoom', text: '100%' });
-    const help = stage.createDiv({
+    stage.createDiv({
       cls: 'shotdeck-lightbox-help',
-      text: '多图：滚轮切换，Ctrl/Cmd + 滚轮缩放 · 单图：滚轮缩放 · 拖动查看 · 双击复位 · Esc 关闭',
+      text: '滚轮缩放 · 拖动查看 · 双击复位 · Esc 关闭',
     });
 
     let scale = 1;
@@ -356,73 +346,9 @@ class ImageLightboxModal extends Modal {
       this.cleanup.push(() => element.removeEventListener(type, handler, options));
     };
 
-    const updateImage = (state = createGalleryViewState(this.items, this.index)) => {
-      this.galleryState = state;
-      this.index = state.index;
-      image.src = state.source;
-      image.alt = state.altText;
-      scale = state.scale;
-      offsetX = state.offsetX;
-      offsetY = state.offsetY;
-      renderTransform();
-      counter?.setText(state.counter);
-      for (const thumbnail of thumbnails) {
-        thumbnail.toggleClass('is-active', Number(thumbnail.dataset.index) === this.index);
-      }
-    };
-    const navigate = (delta) => {
-      updateImage(moveGalleryViewState(this.galleryState, delta));
-    };
-
-    let counter = null;
-    const thumbnails = [];
-    if (this.items.length > 1) {
-      const previousButton = stage.createEl('button', {
-        cls: 'shotdeck-lightbox-nav shotdeck-lightbox-nav-previous',
-        text: '‹',
-        attr: { 'aria-label': '上一张图片' },
-      });
-      const nextButton = stage.createEl('button', {
-        cls: 'shotdeck-lightbox-nav shotdeck-lightbox-nav-next',
-        text: '›',
-        attr: { 'aria-label': '下一张图片' },
-      });
-      counter = stage.createDiv({ cls: 'shotdeck-lightbox-counter' });
-      const filmstrip = this.contentEl.createDiv({ cls: 'shotdeck-lightbox-filmstrip' });
-      this.items.forEach((item, itemIndex) => {
-        const thumbnail = filmstrip.createEl('button', {
-          cls: 'shotdeck-lightbox-thumbnail',
-          attr: { type: 'button', 'aria-label': `查看第 ${itemIndex + 1} 张图片` },
-        });
-        thumbnail.dataset.index = String(itemIndex);
-        thumbnail.createEl('img', { attr: { src: item.source, alt: item.altText } });
-        thumbnails.push(thumbnail);
-        listen(thumbnail, 'click', () => {
-          const targetIndex = galleryThumbnailIndex(itemIndex, this.items.length);
-          if (targetIndex !== null) updateImage(createGalleryViewState(this.items, targetIndex));
-        });
-      });
-      listen(previousButton, 'click', (event) => {
-        event.stopPropagation();
-        navigate(galleryButtonDelta('previous'));
-      });
-      listen(nextButton, 'click', (event) => {
-        event.stopPropagation();
-        navigate(galleryButtonDelta('next'));
-      });
-    }
-
     listen(stage, 'wheel', (event) => {
       event.preventDefault();
-      const action = galleryWheelAction(event);
-      if (this.items.length > 1 && action.type === 'navigate') {
-        if (this.wheelTimer) return;
-        navigate(action.delta);
-        this.wheelTimer = window.setTimeout(() => { this.wheelTimer = null; }, 120);
-        return;
-      }
-      if (action.type === 'none') return;
-      const factor = action.delta < 0 ? 1.18 : 1 / 1.18;
+      const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18;
       scale = Math.min(8, Math.max(0.25, scale * factor));
       if (scale <= 1) {
         offsetX = 0;
@@ -472,19 +398,10 @@ class ImageLightboxModal extends Modal {
       this.close();
     });
 
-    listen(document, 'keydown', (event) => {
-      const delta = galleryKeyboardDelta(event.key);
-      if (delta && this.items.length > 1) {
-        event.preventDefault();
-        navigate(delta);
-      }
-    });
-
-    updateImage(this.galleryState);
+    renderTransform();
   }
 
   onClose() {
-    if (this.wheelTimer) window.clearTimeout(this.wheelTimer);
     for (const dispose of this.cleanup.splice(0)) dispose();
     this.contentEl.empty();
   }
@@ -812,90 +729,7 @@ function replaceShotImageAtIndex(markdown, index, attachmentPaths) {
   return replaceSection(String(markdown || ''), section, attachmentPaths);
 }
 
-function galleryItem(image) {
-  const source = image?.currentSrc || image?.src || '';
-  return { source, altText: image?.alt || '' };
-}
-
-function collectDocumentGallery(activeImage) {
-  const activeItem = galleryItem(activeImage);
-  const activeCallout = activeImage?.closest?.('.callout[data-callout="shotdeck-image"]');
-  const galleryScope = activeImage?.closest?.('.workspace-leaf-content');
-  const images = Array.from(galleryScope?.querySelectorAll?.('img') || []);
-  const items = images
-    .filter((image) => !image.closest?.('.shotdeck-lightbox-modal, .image-toolkit-view-container'))
-    .filter((image) => {
-      const imageCallout = image.closest?.('.callout[data-callout="shotdeck-image"]');
-      return activeCallout ? Boolean(imageCallout) : !imageCallout;
-    })
-    .map((image) => ({ image, item: galleryItem(image) }))
-    .filter(({ item }) => Boolean(item.source));
-
-  const index = items.findIndex(({ image }) => image === activeImage);
-  if (index < 0) return { items: [activeItem], index: 0 };
-  return { items: items.map(({ item }) => item), index };
-}
-
-function moveGalleryIndex(currentIndex, delta, length) {
-  if (!Number.isInteger(length) || length <= 0) return 0;
-  const current = Number.isFinite(currentIndex) ? Math.trunc(currentIndex) : 0;
-  const movement = Number.isFinite(delta) ? Math.trunc(delta) : 0;
-  return ((current + movement) % length + length) % length;
-}
-
-function createGalleryViewState(items, index) {
-  const galleryItems = Array.isArray(items) ? items : [];
-  const currentIndex = moveGalleryIndex(index, 0, galleryItems.length);
-  const item = galleryItems[currentIndex] || { source: '', altText: '' };
-  return {
-    items: galleryItems,
-    index: currentIndex,
-    source: item.source || '',
-    altText: item.altText || '',
-    counter: `${galleryItems.length ? currentIndex + 1 : 0} / ${galleryItems.length}`,
-    scale: 1,
-    offsetX: 0,
-    offsetY: 0,
-  };
-}
-
-function moveGalleryViewState(state, delta) {
-  const items = Array.isArray(state?.items) ? state.items : [];
-  return createGalleryViewState(items, moveGalleryIndex(state?.index, delta, items.length));
-}
-
-function galleryKeyboardDelta(key) {
-  if (key === 'ArrowLeft') return -1;
-  if (key === 'ArrowRight') return 1;
-  return 0;
-}
-
-function galleryButtonDelta(action) {
-  if (action === 'previous') return -1;
-  if (action === 'next') return 1;
-  return 0;
-}
-
-function galleryWheelAction({ deltaX = 0, deltaY = 0, ctrlKey = false, metaKey = false } = {}) {
-  const primaryDelta = Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
-  const delta = primaryDelta < 0 ? -1 : primaryDelta > 0 ? 1 : 0;
-  if (ctrlKey || metaKey) return { type: 'zoom', delta };
-  return delta ? { type: 'navigate', delta } : { type: 'none', delta: 0 };
-}
-
-function galleryThumbnailIndex(index, length) {
-  return Number.isInteger(index) && index >= 0 && index < length ? index : null;
-}
-
 module.exports = {
-  collectDocumentGallery,
-  createGalleryViewState,
-  galleryButtonDelta,
-  galleryKeyboardDelta,
-  galleryThumbnailIndex,
-  galleryWheelAction,
-  moveGalleryIndex,
-  moveGalleryViewState,
   replaceShotImageById,
   replaceShotImageAtIndex,
   replaceShotImageAtLine,

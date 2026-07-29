@@ -1,9 +1,9 @@
 {
   "id": "shotdeck-capture",
   "name": "ShotDeck Capture",
-  "version": "0.1.7",
+  "version": "0.1.6",
   "minAppVersion": "1.8.0",
-  "description": "Capture ShotDeck metadata, group shots by film, attach Deck exports, and browse each note's images in a gallery lightbox.",
+  "description": "Capture ShotDeck metadata, group shots by film, attach Deck exports, and inspect images in a lightbox.",
   "author": "Marbird",
   "authorUrl": "https://github.com/lilalenu220-creator",
   "isDesktopOnly": false

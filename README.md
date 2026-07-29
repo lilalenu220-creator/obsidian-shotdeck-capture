@@ -13,7 +13,7 @@ An Obsidian plugin for quickly collecting ShotDeck shot metadata without an AI i
 - Renders tags, core visual parameters, and collapsed technical parameters in a compact two-column layout.
 - Preserves optional and previously unknown ShotDeck fields.
 - Accepts Deck-exported JPG/PNG files by dragging them onto the matching `Deck original` card.
-- Opens normal note images and standalone PNG/JPG files in a built-in lightbox. In multi-image galleries, ordinary wheel scrolling, Left/Right, the viewer buttons, and the filmstrip navigate images; Ctrl/Cmd+wheel zooms. In one-image galleries, ordinary wheel scrolling zooms; drag pans; double-click resets; Esc closes.
+- Opens normal note images and standalone PNG/JPG files in a built-in lightbox with wheel zoom, drag, double-click reset, and Esc-to-close.
 
 ## Requirements
 
@@ -35,8 +35,6 @@ An Obsidian plugin for quickly collecting ShotDeck shot metadata without an AI i
 5. Open **Settings → Community plugins** and enable **ShotDeck Capture**.
 
 ## Configure Web Clipper
-
-For the quickest setup, import [`templates/ShotDeck-Quick-Capture.json`](templates/ShotDeck-Quick-Capture.json) directly into Obsidian Web Clipper. After importing it, choose your own vault before saving the template.
 
 Create a Web Clipper template with these settings:
 
@@ -75,21 +73,14 @@ The Inbox and library paths can be changed in the plugin settings. Folder rename
 
 Click any normal-size image in the Obsidian workspace:
 
-- In multi-image galleries: ordinary mouse wheel, Left/Right keys, viewer buttons, or the filmstrip navigate images; Ctrl/Cmd + mouse wheel zooms
-- In one-image galleries: ordinary mouse wheel zooms
+- Mouse wheel: zoom
 - Drag: pan
 - Double click: reset
-- Esc: close
+- Esc or the close button: close
 
 The viewer can be disabled from the ShotDeck Capture settings.
 
 ## Release notes
-
-### 0.1.7
-
-- Within a rendered document, Deck images form a Deck gallery and normal note images form a separate normal-image gallery. Use the wheel, keyboard, viewer controls, or filmstrip to move between images in multi-image galleries.
-- Includes an importable Obsidian Web Clipper JSON template at
-  [`templates/ShotDeck-Quick-Capture.json`](templates/ShotDeck-Quick-Capture.json).
 
 ### 0.1.6
 
@@ -129,7 +120,7 @@ Obsidian ShotDeck Capture 用于把当前打开的 ShotDeck 镜头详情快速�
 - 导演、摄影指导、美术指导等影片级信息只保留一次。
 - 每个镜头保留 Tags、常用视觉参数和折叠的完整技术参数。
 - 从 Deck 导出的原图可以拖进对应镜头的图片框。
-- 笔记内嵌图和直接打开的 PNG/JPG 都可以单击放大查看；多图画廊中普通滚轮可切换图片，单图画廊中普通滚轮可缩放图片。
+- 笔记内嵌图和直接打开的 PNG/JPG 都可以单击放大查看。
 
 默认目录为：
 
@@ -139,30 +130,6 @@ ShotDeck/Film Library/
 ```
 
 这些路径都可以在插件设置中修改。
-
-## 配置 Web Clipper
-
-最快的方式是把 [`templates/ShotDeck-Quick-Capture.json`](templates/ShotDeck-Quick-Capture.json) 直接导入 Obsidian Web Clipper。导入后，请在保存模板前选择你自己的 Obsidian 库。
-
-如果你需要手动创建模板，使用以下设置：
-
-- 行为：追加到指定笔记
-- 笔记名称：`ShotDeck Inbox`
-- 笔记路径：`ShotDeck/_Inbox`
-- 触发网址：`https://shotdeck.com/`
-- Interpreter：关闭
-
-## 图片查看器
-
-在 Obsidian 工作区中单击普通尺寸的图片：
-
-同一渲染文档中，Deck 图片组成 Deck 画廊，普通笔记图片组成独立的普通图片画廊。
-
-- 多图画廊中：普通滚轮、左右方向键、查看器按钮或底部胶片条切换图片；Ctrl/Cmd + 滚轮缩放
-- 单图画廊中：普通滚轮缩放
-- 拖拽：平移
-- 双击：重置
-- Esc：关闭
 
 ## License
 
